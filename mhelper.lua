@@ -1,6 +1,6 @@
 script_name('Monser Helper')
 script_author('exfil')
-script_version('1.3')
+script_version('1.4')
 
 local imgui = require 'imgui'
 local inicfg = require 'inicfg'
@@ -20,6 +20,39 @@ local CONFIG_NAME = 'mhelper'
 local KEYEVENTF_KEYUP = 0x0002
 local VK_Y = 0x59
 local RESOURCE_DIR = getWorkingDirectory() .. '\\resource\\mhelper'
+local GITHUB_RAW     = 'https://raw.githubusercontent.com/ixcili/mhelper/main/'
+local UPDATE_VER_URL = GITHUB_RAW .. 'version.txt'
+local UPDATE_LUA_URL = GITHUB_RAW .. 'mhelper.lua'
+local UPDATE_TMP     = getWorkingDirectory() .. '\\mhelper_update.tmp'
+
+local function checkForUpdates()
+    lua_thread.create(function()
+        local ok = pcall(downloadUrlToFile, UPDATE_VER_URL, UPDATE_TMP)
+        if not ok then return end
+        wait(1500)
+        if not doesFileExist(UPDATE_TMP) then return end
+        local f = io.open(UPDATE_TMP, 'r')
+        if not f then return end
+        local remoteVer = f:read('*l') or ''
+        f:close()
+        os.remove(UPDATE_TMP)
+        remoteVer = remoteVer:match('^%s*(.-)%s*$')
+        if remoteVer == '' or remoteVer == thisScript().version then return end
+        sampAddChatMessage('[MHelper] ' .. u8('\xCE\xE1\xED\xE0\xF0\xF3\xE6\xE5\xED\xEE\x20\xEE\xE1\xED\xEE\xE2\xEB\xE5\xED\xE8\xE5\x20') .. remoteVer .. u8('\x2E\x20\xC7\xE0\xE3\xF0\xF3\xE6\xE0\xFE...'), 0xB78CFF)
+        wait(500)
+        local ok2 = pcall(downloadUrlToFile, UPDATE_LUA_URL, thisScript().path)
+        if ok2 then
+            wait(1000)
+            sampAddChatMessage('[MHelper] ' .. u8('\xCE\xE1\xED\xEE\xE2\xEB\xE5\xED\xE8\xE5\x20\xE7\xE0\xE3\xF0\xF3\xE6\xE5\xED\xEE\x2E\x20\xCF\xE5\xF0\xE5\xE7\xE0\xE3\xF0\xF3\xE7\xEA\xE0...'), 0x66FF66)
+            wait(800)
+            thisScript():reload()
+        else
+            sampAddChatMessage('[MHelper] ' .. u8('\xCE\xF8\xE8\xE1\xEA\xE0\x20\xE7\xE0\xE3\xF0\xF3\xE7\xEA\xE8\x20\xEE\xE1\xED\xEE\xE2\xEB\xE5\xED\xE8\xFF'), 0xFF6666)
+        end
+    end)
+end
+
+
 local LOGO_PATH = RESOURCE_DIR .. '\\mlogo.png'
 local OLD_LOGO_PATH = 'D:\\Downloads\\mlogo.png'
 
@@ -616,7 +649,7 @@ local function drawFeaturePanel()
     imgui.TextDisabled('(?)')
     if imgui.IsItemHovered() then
         imgui.BeginTooltip()
-        imgui.Text(u8('\x2F\x73\x70\x61\x77\x6E\x63\x61\x72\x20\x3C\x49\x44\x3E\x20\xEF\xEE\x20\xEA\xEB\xE0\xE2\xE8\xF8\xE5'))
+        imgui.Text(u8('\x2F\x76\x65\x68\x20\x3C\x49\x44\x3E\x20\x31\x20\x31\x20\xEF\xEE\x20\xEA\xEB\xE0\xE2\xE8\xF8\xE5'))
         imgui.EndTooltip()
     end
 
@@ -839,7 +872,7 @@ end
 local function handleSpawnBind()
     if cfg.main.spawn_bind and canUseHotkeys() and isKeyJustPressed(cfg.main.spawn_key) then
         local id = tonumber(cfg.main.spawn_car_id) or 411
-        sampSendChat('/spawncar ' .. id)
+        sampSendChat('/veh ' .. id .. ' 1 1')
     end
 end
 
@@ -851,6 +884,8 @@ function main()
     while not isSampAvailable() do
         wait(100)
     end
+
+    checkForUpdates()
 
     sampRegisterChatCommand('mh', function()
         menu.v = not menu.v
